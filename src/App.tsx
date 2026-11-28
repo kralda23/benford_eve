@@ -52,15 +52,43 @@ function prvni_cislice(cislo: number): number {
   return Math.floor(hodnota)
 }
 
-// Rozdělí jeden řádek CSV na buňky a odstraní uvozovky
-function rozdel_radek(radek: string): string[] {
-  const bunky = radek.split(',')
-  const vysledek: string[] = []
-  for (let i = 0; i < bunky.length; i++) {
-    let bunka = bunky[i].trim()
-    bunka = bunka.replace(/"/g, '')
-    vysledek.push(bunka)
+// Zjistí jestli CSV používá středník nebo čárku (podle hlavičky)
+function zjisti_oddelovac(prvni_radek: string): string {
+  let pocet_strednik = 0
+  let pocet_carka = 0
+  for (let i = 0; i < prvni_radek.length; i++) {
+    if (prvni_radek[i] === ';') {
+      pocet_strednik = pocet_strednik + 1
+    }
+    if (prvni_radek[i] === ',') {
+      pocet_carka = pocet_carka + 1
+    }
   }
+  if (pocet_strednik > pocet_carka) {
+    return ';'
+  }
+  return ','
+}
+
+// Rozdělí jeden řádek CSV na buňky a odstraní uvozovky
+// Oddělovač uvnitř uvozovek se nebere jako konec buňky (např. "1,5")
+function rozdel_radek(radek: string, oddelovac: string): string[] {
+  const vysledek: string[] = []
+  let bunka = ''
+  let v_uvozovkach = false
+
+  for (let i = 0; i < radek.length; i++) {
+    const znak = radek[i]
+    if (znak === '"') {
+      v_uvozovkach = !v_uvozovkach
+    } else if (znak === oddelovac && !v_uvozovkach) {
+      vysledek.push(bunka.trim())
+      bunka = ''
+    } else {
+      bunka = bunka + znak
+    }
+  }
+  vysledek.push(bunka.trim())
   return vysledek
 }
 
@@ -76,11 +104,12 @@ function App() {
     set_chyba('')
     const vsechny_radky = text.split('\n')
     const nactene_radky: string[][] = []
+    const oddelovac = zjisti_oddelovac(vsechny_radky[0])
 
     for (let i = 0; i < vsechny_radky.length; i++) {
       const radek = vsechny_radky[i].trim()
       if (radek !== '') {
-        nactene_radky.push(rozdel_radek(radek))
+        nactene_radky.push(rozdel_radek(radek, oddelovac))
       }
     }
 
@@ -126,7 +155,9 @@ function App() {
 
   if (index_sloupce !== -1) {
     for (let i = 0; i < radky.length; i++) {
-      const cislo = parseFloat(radky[i][index_sloupce])
+      // desetinná čárka (1,5) se změní na tečku (1.5), aby fungoval parseFloat
+      const text_cisla = (radky[i][index_sloupce] || '').replace(',', '.')
+      const cislo = parseFloat(text_cisla)
       const cislice = prvni_cislice(cislo)
       if (cislice >= 1 && cislice <= 9) {
         pocty_cislic[cislice - 1] = pocty_cislic[cislice - 1] + 1
